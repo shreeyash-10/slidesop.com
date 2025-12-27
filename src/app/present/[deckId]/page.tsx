@@ -10,6 +10,7 @@ import {
   createLocalAudioTrack,
 } from "livekit-client";
 import styles from "./present.module.css";
+import type { DeckConfig } from "@/lib/deckStore";
 
 type PresenterState = "narrating" | "listening" | "answering" | "advance";
 
@@ -23,6 +24,7 @@ type DeckMeta = {
   deckId: string;
   name?: string;
   slideCount: number;
+  config?: DeckConfig;
 };
 
 type LivekitStatus = "disconnected" | "connecting" | "connected";
@@ -52,11 +54,16 @@ export default function PresenterPage({
     null
   );
   const [statusNote, setStatusNote] = useState<string | null>(null);
+  const [captions, setCaptions] = useState<string[]>([]);
+  const [captionLanguage, setCaptionLanguage] = useState<string>("en-US");
   const roomRef = useRef<Room | null>(null);
   const attachedAudioRef = useRef<HTMLMediaElement[]>([]);
 
   const slideTotal = meta?.slideCount ?? 0;
   const stateDescription = stateCopy[state];
+  const config = meta?.config;
+  const totalMinutes = config?.totalMinutes ?? 0;
+  const creditsEstimated = config?.creditsEstimated ?? 0;
 
   const bumpSlide = useCallback((delta: number) => {
     setCurrentSlide((prev) => {
@@ -74,6 +81,9 @@ export default function PresenterPage({
       const json = (await res.json()) as DeckMeta;
       setMeta(json);
       setRoomName(`deck-${json.deckId}`);
+      if (json.config?.language) {
+        setCaptionLanguage(json.config.language);
+      }
     };
     fetchMeta();
   }, [deckId]);
@@ -179,6 +189,26 @@ export default function PresenterPage({
         .on(RoomEvent.TrackUnsubscribed, (track) => {
           track.detach().forEach((el) => el.remove());
         })
+        .on(RoomEvent.DataReceived, (payload) => {
+          const text = new TextDecoder().decode(payload);
+          try {
+            const event = JSON.parse(text) as {
+              type?: string;
+              text?: string;
+              language?: string;
+            };
+            if (event.language) {
+              setCaptionLanguage(event.language);
+            }
+            if (event.type === "caption" && event.text) {
+              setCaptions((prev) => [event.text, ...prev].slice(0, 4));
+            }
+          } catch {
+            if (text.trim()) {
+              setCaptions((prev) => [text, ...prev].slice(0, 4));
+            }
+          }
+        })
         .on(RoomEvent.Disconnected, () => {
           attachedAudioRef.current.forEach((el) => el.remove());
           attachedAudioRef.current = [];
@@ -211,6 +241,12 @@ export default function PresenterPage({
     }
     setListeningDeadline(Date.now() + 15000);
     setTimeout(() => {
+      setCaptions((prev) =>
+        [
+          "Simulated caption: What is the key takeaway for this slide?",
+          ...prev,
+        ].slice(0, 4)
+      );
       setState("answering");
       setStatusNote("Simulated question received. Generating answer…");
       setTimeout(() => {
@@ -301,6 +337,38 @@ export default function PresenterPage({
 
           <div className={styles.panelSection}>
             <div className={styles.panelHeader}>
+              <h3>Session config</h3>
+              <span className={styles.lightTag}>
+                {config?.llmProvider ?? "groq"}
+              </span>
+            </div>
+            <div className={styles.configGrid}>
+              <div>
+                <span>Language</span>
+                <strong>{config?.language ?? "en-US"}</strong>
+              </div>
+              <div>
+                <span>Depth</span>
+                <strong>{config?.depth ?? "standard"}</strong>
+              </div>
+              <div>
+                <span>Total minutes</span>
+                <strong>{totalMinutes || "—"}</strong>
+              </div>
+              <div>
+                <span>Credits</span>
+                <strong>{creditsEstimated || "—"}</strong>
+              </div>
+            </div>
+            {config?.perSlideMinutes && (
+              <p className={styles.note}>
+                Target per slide: {config.perSlideMinutes} minutes
+              </p>
+            )}
+          </div>
+
+          <div className={styles.panelSection}>
+            <div className={styles.panelHeader}>
               <h3>Presenter state</h3>
               <span className={styles.lightTag}>{state}</span>
             </div>
@@ -338,6 +406,24 @@ export default function PresenterPage({
                 s unless you speak.
               </p>
             )}
+          </div>
+
+          <div className={styles.panelSection}>
+            <div className={styles.panelHeader}>
+              <h3>Live captions</h3>
+              <span className={styles.lightTag}>{captionLanguage}</span>
+            </div>
+            <div className={styles.captionsBox}>
+              {captions.length ? (
+                captions.map((caption, idx) => (
+                  <p key={`${caption}-${idx}`}>{caption}</p>
+                ))
+              ) : (
+                <p className={styles.captionPlaceholder}>
+                  Waiting for live captions from the agent…
+                </p>
+              )}
+            </div>
           </div>
         </aside>
       </section>

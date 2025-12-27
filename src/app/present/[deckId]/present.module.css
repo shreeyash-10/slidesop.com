@@ -15,6 +15,7 @@
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 12px;
+  animation: fadeDown 700ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
 }
 
 .crumbs {
@@ -57,6 +58,7 @@
   border: 1px solid rgba(255, 255, 255, 0.08);
   display: grid;
   gap: 12px;
+  animation: fadeLeft 800ms 80ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
 }
 
 .slideMeta {
@@ -118,6 +120,7 @@
   padding: 14px;
   display: grid;
   gap: 12px;
+  animation: fadeRight 820ms 120ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
 }
 
 .panelSection {
@@ -125,6 +128,7 @@
   border-radius: 12px;
   border: 1px solid rgba(255, 255, 255, 0.08);
   background: rgba(0, 0, 0, 0.15);
+  animation: riseIn 900ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
 }
 
 .panelHeader {
@@ -188,8 +192,108 @@
   font-size: 14px;
 }
 
+.configGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 10px;
+  margin-top: 8px;
+}
+
+.configGrid div {
+  background: rgba(255, 255, 255, 0.05);
+  border-radius: 10px;
+  padding: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  display: grid;
+  gap: 4px;
+}
+
+.configGrid span {
+  color: #9ab2e3;
+  font-size: 12px;
+}
+
+.configGrid strong {
+  color: #f1f4ff;
+  font-size: 14px;
+}
+
+.captionsBox {
+  margin-top: 10px;
+  background: rgba(0, 0, 0, 0.25);
+  border-radius: 12px;
+  padding: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  display: grid;
+  gap: 8px;
+  max-height: 180px;
+  overflow-y: auto;
+}
+
+.captionsBox p {
+  color: #dfe5ff;
+  font-size: 14px;
+}
+
+.captionPlaceholder {
+  color: #9ab2e3;
+}
+
 @media (max-width: 960px) {
   .grid {
     grid-template-columns: 1fr;
+  }
+}
+
+@keyframes fadeLeft {
+  from {
+    opacity: 0;
+    transform: translateX(-16px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes fadeRight {
+  from {
+    opacity: 0;
+    transform: translateX(16px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes fadeDown {
+  from {
+    opacity: 0;
+    transform: translateY(-12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes riseIn {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .header,
+  .slidePane,
+  .panel,
+  .panelSection {
+    animation: none;
   }
 }

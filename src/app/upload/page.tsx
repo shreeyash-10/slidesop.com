@@ -4,21 +4,46 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
+import {
+  type DepthLevel,
+  type LlmProvider,
+  estimateCredits,
+} from "@/lib/credits";
+import type { DeckConfig } from "@/lib/deckStore";
 import styles from "./upload.module.css";
 
 type UploadResponse = {
   deckId: string;
   slideCount: number;
   name?: string;
+  config?: DeckConfig;
 };
 
 export default function UploadPage() {
   const router = useRouter();
   const [file, setFile] = useState<File | null>(null);
   const [slideCount, setSlideCount] = useState(5);
+  const [totalMinutes, setTotalMinutes] = useState(12);
+  const [usePerSlideMinutes, setUsePerSlideMinutes] = useState(false);
+  const [perSlideMinutes, setPerSlideMinutes] = useState(3);
+  const [depth, setDepth] = useState<DepthLevel>("standard");
+  const [language, setLanguage] = useState("en-US");
+  const [llmProvider, setLlmProvider] = useState<LlmProvider>("groq");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [uploaded, setUploaded] = useState<UploadResponse | null>(null);
+
+  const effectiveTotalMinutes = useMemo(() => {
+    if (usePerSlideMinutes) {
+      return Math.max(1, Math.round(perSlideMinutes * slideCount));
+    }
+    return Math.max(1, totalMinutes);
+  }, [perSlideMinutes, slideCount, totalMinutes, usePerSlideMinutes]);
+
+  const creditEstimate = useMemo(
+    () => estimateCredits(effectiveTotalMinutes, depth),
+    [depth, effectiveTotalMinutes]
+  );
 
   const previewName = useMemo(
     () => file?.name ?? uploaded?.name ?? "deck.pdf",
@@ -38,6 +63,14 @@ export default function UploadPage() {
     const body = new FormData();
     body.append("file", file);
     body.append("slideCount", String(slideCount));
+    body.append("totalMinutes", String(effectiveTotalMinutes));
+    body.append(
+      "perSlideMinutes",
+      usePerSlideMinutes ? String(perSlideMinutes) : ""
+    );
+    body.append("depth", depth);
+    body.append("language", language);
+    body.append("llmProvider", llmProvider);
 
     try {
       const res = await fetch("/api/upload", {
@@ -93,6 +126,93 @@ export default function UploadPage() {
               onChange={(e) => setSlideCount(Number(e.target.value))}
             />
           </label>
+
+          <div className={styles.fieldGroup}>
+            <label className={styles.field}>
+              <span>Total presentation time (minutes)</span>
+              <input
+                type="number"
+                min={1}
+                value={totalMinutes}
+                onChange={(e) => setTotalMinutes(Number(e.target.value))}
+              />
+            </label>
+
+            <label className={styles.checkbox}>
+              <input
+                type="checkbox"
+                checked={usePerSlideMinutes}
+                onChange={(e) => setUsePerSlideMinutes(e.target.checked)}
+              />
+              <span>Set a specific minutes-per-slide target</span>
+            </label>
+
+            {usePerSlideMinutes && (
+              <label className={styles.field}>
+                <span>Minutes per slide</span>
+                <input
+                  type="number"
+                  min={0.5}
+                  step={0.5}
+                  value={perSlideMinutes}
+                  onChange={(e) => setPerSlideMinutes(Number(e.target.value))}
+                />
+              </label>
+            )}
+          </div>
+
+          <div className={styles.fieldGroup}>
+            <label className={styles.field}>
+              <span>Depth of explanation</span>
+              <select
+                value={depth}
+                onChange={(e) => setDepth(e.target.value as DepthLevel)}
+              >
+                <option value="brief">Brief (headlines)</option>
+                <option value="standard">Standard (balanced)</option>
+                <option value="deep">Deep (detailed)</option>
+              </select>
+            </label>
+
+            <label className={styles.field}>
+              <span>Presentation language</span>
+              <select
+                value={language}
+                onChange={(e) => setLanguage(e.target.value)}
+              >
+                <option value="en-US">English (US)</option>
+                <option value="es-ES">Spanish (ES)</option>
+                <option value="fr-FR">French (FR)</option>
+                <option value="de-DE">German (DE)</option>
+                <option value="hi-IN">Hindi (IN)</option>
+                <option value="ja-JP">Japanese (JP)</option>
+              </select>
+            </label>
+          </div>
+
+          <div className={styles.fieldGroup}>
+            <label className={styles.field}>
+              <span>LLM provider</span>
+              <select
+                value={llmProvider}
+                onChange={(e) => setLlmProvider(e.target.value as LlmProvider)}
+              >
+                <option value="groq">Groq (default)</option>
+                <option value="bedrock">AWS Bedrock</option>
+              </select>
+            </label>
+          </div>
+
+          <div className={styles.creditRow}>
+            <div>
+              <strong>Estimated credits</strong>
+              <p>
+                {creditEstimate} credits for ~{effectiveTotalMinutes} minutes (
+                {depth} depth)
+              </p>
+            </div>
+            <div className={styles.creditBadge}>{creditEstimate}</div>
+          </div>
 
           <button className={styles.submit} type="submit" disabled={loading}>
             {loading ? "Uploading..." : "Upload & start presenting"}

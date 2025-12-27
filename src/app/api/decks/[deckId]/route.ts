@@ -15,5 +15,6 @@ export async function GET(_req: Request, { params }: Params) {
     deckId: deck.id,
     name: deck.name,
     slideCount: deck.slides.length,
+    config: deck.config,
   });
 }

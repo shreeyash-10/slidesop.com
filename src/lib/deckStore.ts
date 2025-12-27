@@ -1,4 +1,9 @@
 import { randomUUID } from "crypto";
+import {
+  type DepthLevel,
+  type LlmProvider,
+  estimateCredits,
+} from "./credits";
 
 export type Slide = {
   number: number;
@@ -6,10 +11,20 @@ export type Slide = {
   image?: string;
 };
 
+export type DeckConfig = {
+  totalMinutes: number;
+  perSlideMinutes?: number;
+  depth: DepthLevel;
+  language: string;
+  llmProvider: LlmProvider;
+  creditsEstimated: number;
+};
+
 export type Deck = {
   id: string;
   name: string;
   slides: Slide[];
+  config: DeckConfig;
 };
 
 const globalStore = globalThis as unknown as {
@@ -25,9 +40,18 @@ if (!globalStore.__deckStore) {
 
 const demoDeckId = "demo-deck";
 if (!deckStore.has(demoDeckId)) {
+  const demoConfig: DeckConfig = {
+    totalMinutes: 12,
+    perSlideMinutes: 4,
+    depth: "standard",
+    language: "en-US",
+    llmProvider: "groq",
+    creditsEstimated: estimateCredits(12, "standard"),
+  };
   deckStore.set(demoDeckId, {
     id: demoDeckId,
     name: "Demo deck",
+    config: demoConfig,
     slides: [
       {
         number: 1,
@@ -51,6 +75,7 @@ if (!deckStore.has(demoDeckId)) {
 export function createDeck(
   name: string,
   slideCount: number,
+  config: Omit<DeckConfig, "creditsEstimated">,
   textSeed = "Placeholder extracted text"
 ): Deck {
   const id = randomUUID();
@@ -64,6 +89,10 @@ export function createDeck(
     id,
     name,
     slides,
+    config: {
+      ...config,
+      creditsEstimated: estimateCredits(config.totalMinutes, config.depth),
+    },
   };
 
   deckStore.set(id, deck);
